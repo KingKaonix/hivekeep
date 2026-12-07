@@ -80,6 +80,10 @@ COPY --from=build /app/drizzle.config.ts ./drizzle.config.ts
 # .env.example is the config catalog surfaced via list_platform_config_options
 COPY --from=build /app/.env.example ./.env.example
 
+# Host build contexts can carry restrictive file modes (e.g. 0600 from
+# Android/Termux checkouts); the runtime user must be able to read the app.
+RUN chmod -R a+rX /app/package.json /app/packages /app/dist /app/src /app/tsconfig.json /app/drizzle.config.ts /app/.env.example
+
 # Create non-root user for security
 RUN groupadd --gid 1001 hivekeep && \
     useradd --uid 1001 --gid hivekeep --shell /bin/sh --create-home hivekeep
