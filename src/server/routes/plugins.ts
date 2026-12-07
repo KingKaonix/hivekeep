@@ -3,6 +3,7 @@ import { pluginManager } from '@/server/services/plugins'
 import { pluginRegistry } from '@/server/services/pluginRegistry'
 import type { AppVariables } from '@/server/app'
 import { createLogger } from '@/server/logger'
+import { config } from '@/server/config'
 import { readFile } from 'fs/promises'
 import { resolve, join } from 'path'
 import { db } from '@/server/db'
@@ -85,15 +86,10 @@ pluginRoutes.get('/registry/npm-search', async (c) => {
 })
 
 // GET /api/plugins/version — get Hivekeep version for compatibility checks
-pluginRoutes.get('/version', async (c) => {
-  try {
-    const pkgPath = resolve(process.cwd(), 'package.json')
-    const raw = await readFile(pkgPath, 'utf-8')
-    const pkg = JSON.parse(raw)
-    return c.json({ version: pkg.version })
-  } catch {
-    return c.json({ version: '0.0.0' })
-  }
+// Use config.version (resolved relative to config.ts / env), not a cwd-only
+// package.json lookup, which yields 0.0.0 when launched from another dir.
+pluginRoutes.get('/version', (c) => {
+  return c.json({ version: config.version })
 })
 
 // ─── Plugin management routes ────────────────────────────────────────────────

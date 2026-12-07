@@ -715,16 +715,26 @@ class PluginManager {
     this.installWorkspace = resolve(process.cwd(), 'data', '.plugin-install')
   }
 
-  /** Get the current Hivekeep version from package.json (cached) */
+  /** Get the current Hivekeep version (cached). Prefer config.version, which
+   * resolves package.json relative to this file / env — a cwd-only lookup
+   * returns 0.0.0 whenever the server is launched from another directory. */
   private async getHivekeepVersion(): Promise<string> {
-    if (this.hivekeepVersion) return this.hivekeepVersion
+    if (this.hivekeepVersion && this.hivekeepVersion !== '0.0.0') return this.hivekeepVersion
+    if (appConfig.version && appConfig.version !== '0.0.0') {
+      this.hivekeepVersion = appConfig.version
+      return this.hivekeepVersion
+    }
     try {
       const raw = await readFile(resolve(process.cwd(), 'package.json'), 'utf-8')
-      this.hivekeepVersion = JSON.parse(raw).version ?? '0.0.0'
+      const ver = JSON.parse(raw).version
+      if (ver && ver !== '0.0.0') {
+        this.hivekeepVersion = ver
+        return ver
+      }
     } catch {
-      this.hivekeepVersion = '0.0.0'
+      // fall through — don't cache the failure as 0.0.0
     }
-    return this.hivekeepVersion!
+    return process.env.npm_package_version ?? '0.0.0'
   }
 
   /** Check if a plugin's hivekeep version requirement is satisfied */
@@ -1570,7 +1580,7 @@ class PluginManager {
 
   /** List all discovered plugins as summaries */
   listPlugins(): PluginSummary[] {
-    const version = this.hivekeepVersion ?? '0.0.0'
+    const version = (this.hivekeepVersion && this.hivekeepVersion !== '0.0.0') ? this.hivekeepVersion : appConfig.version
     return Array.from(this.plugins.values()).map(p => ({
       name: p.manifest.name,
       displayName: p.manifest.displayName,
