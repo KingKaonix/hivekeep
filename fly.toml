@@ -1,0 +1,37 @@
+# Fly.io deployment for Hivekeep.
+#
+# One always-on machine: Hivekeep runs in-process Agent queues, crons and SSE,
+# so it must not scale to zero. Persistent state lives on the mounted volume.
+#
+#   fly volumes create hivekeep_data --region iad --size 3
+#   fly secrets set ENCRYPTION_KEY=<64 hex chars> PUBLIC_URL=https://<app>.fly.dev
+#   fly deploy
+#
+app = "hivekeep-kaonix"
+primary_region = "iad"
+
+[build]
+  dockerfile = "docker/Dockerfile"
+
+[env]
+  PORT = "3000"
+  HOST = "0.0.0.0"
+  HIVEKEEP_DATA_DIR = "/app/data"
+  NODE_ENV = "production"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[mounts]
+  source = "hivekeep_data"
+  destination = "/app/data"
